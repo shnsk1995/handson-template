@@ -11,3 +11,4 @@ os.environ["DATA_TABLE"] = ""
 os.environ["CHECKPOINT_TABLE"] = ""
 os.environ.setdefault("AWS_REGION", "us-east-1")
 os.environ.setdefault("AWS_DEFAULT_REGION", "us-east-1")
+os.environ.setdefault("MODEL_ID", "test-model")  # tests never call Bedrock

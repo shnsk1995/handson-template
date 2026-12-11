@@ -37,8 +37,11 @@ def load_scenario():
     return importlib.import_module(f"scenarios.{config.SCENARIO}")
 
 
-def make_llm(temperature: float = 0.2):
-    return ChatBedrockConverse(model=config.MODEL_ID, region_name=config.AWS_REGION, temperature=temperature)
+def make_llm():
+    if not config.MODEL_ID:
+        raise RuntimeError("MODEL_ID is not set. Set it to a Bedrock model or inference profile ID (see README).")
+    # No temperature: some newer models reject it, and the default works well for tool use.
+    return ChatBedrockConverse(model=config.MODEL_ID, region_name=config.AWS_REGION)
 
 
 def make_checkpointer():

@@ -72,8 +72,12 @@ def chat(req: ChatRequest):
             {"messages": [HumanMessage(req.message)], "user_id": req.user_id},
             thread,
         )
-    except Exception:
+    except Exception as err:
         log.exception("chat failed")
+        if "on-demand throughput" in str(err):
+            log.error("HINT: MODEL_ID needs a region prefix (an inference profile), e.g. us.%s", config.MODEL_ID)
+        elif "not available for this account" in str(err) or "AccessDenied" in type(err).__name__:
+            log.error("HINT: model %s is not enabled for this account/region. Test it in Bedrock > Playgrounds.", config.MODEL_ID)
         raise HTTPException(status_code=500, detail="Sorry, something went wrong. Check the logs.")
 
     last_ai = next((m for m in reversed(result["messages"]) if isinstance(m, AIMessage) and _text(m)), None)

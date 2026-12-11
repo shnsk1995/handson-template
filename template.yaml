@@ -15,8 +15,8 @@ Parameters:
     AllowedValues: [restaurant, library, gym, conference]
   ModelId:
     Type: String
-    Default: us.anthropic.claude-haiku-5-5
-    Description: Bedrock model or inference profile ID
+    MinLength: 3
+    Description: Bedrock model or inference profile ID that is enabled in this account and region
 
 Resources:
   # ---------- Data ----------

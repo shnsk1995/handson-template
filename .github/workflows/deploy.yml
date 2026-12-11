@@ -30,6 +30,18 @@ jobs:
             if [ -z "${!v}" ]; then echo "::error::Repository variable $v is not set (Settings > Secrets and variables > Actions > Variables)"; exit 1; fi
           done
 
+      - name: Check MODEL_ID
+        run: |
+          case "$MODEL_ID" in
+            anthropic.*) echo "::warning::MODEL_ID '$MODEL_ID' has no region prefix. Most Claude models need an inference profile ID such as us.$MODEL_ID" ;;
+          esac
+
+      - name: Normalize names (lowercase)
+        run: |
+          echo "PARTICIPANT_ID=${PARTICIPANT_ID,,}" >> "$GITHUB_ENV"
+          echo "ARTIFACT_BUCKET=${ARTIFACT_BUCKET,,}" >> "$GITHUB_ENV"
+          echo "STACK_NAME=hk-${PARTICIPANT_ID,,}" >> "$GITHUB_ENV"
+
       - uses: aws-actions/configure-aws-credentials@v4
         with:
           aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}

@@ -6,7 +6,8 @@ On your laptop, set them in your shell before running uvicorn (see README.md).
 import os
 
 AWS_REGION = os.environ.get("AWS_REGION", "us-east-1")
-MODEL_ID = os.environ.get("MODEL_ID", "us.anthropic.claude-haiku-5-5")
+# No default on purpose: use a model enabled in YOUR AWS account and region (see README).
+MODEL_ID = os.environ.get("MODEL_ID", "")
 SCENARIO = os.environ.get("SCENARIO", "restaurant")
 
 # DynamoDB tables. Leave CHECKPOINT_TABLE empty locally to keep memory in RAM.

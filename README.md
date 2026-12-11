@@ -39,9 +39,9 @@ small agent with its own prompt and tools. Memory is kept per user and per sessi
 | Variable | Example | Notes |
 |---|---|---|
 | `AWS_REGION` | `us-east-1` | Region where Bedrock models are enabled |
-| `PARTICIPANT_ID` | `hari` | Lowercase letters, numbers, dashes. Must be unique in the class. |
+| `PARTICIPANT_ID` | `hari` | **Lowercase** letters, numbers, dashes only. Must be unique in the class. |
 | `SCENARIO` | `restaurant` | `restaurant`, `library`, `gym` or `conference` |
-| `MODEL_ID` | `us.anthropic.claude-haiku-5-5` | See "Choosing a model" below |
+| `MODEL_ID` | e.g. `us.anthropic.claude-haiku-4-5-20251001-v1:0` | A model enabled in **your** account. See "Choosing a model" below |
 | `ARTIFACT_BUCKET` | `hk-hari-artifacts-20261211` | Globally unique S3 name. Created on first deploy if missing. |
 
 Never put keys in code, in chat, or in a commit. If a key leaks, tell the instructor right away.
@@ -56,7 +56,7 @@ python scripts/generate.py restaurant          # writes data/restaurant.json
 cd backend
 python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
 pip install -r requirements.txt pytest
-export SCENARIO=restaurant MODEL_ID=us.anthropic.claude-haiku-5-5 AWS_REGION=us-east-1
+export SCENARIO=restaurant MODEL_ID=<your model id> AWS_REGION=us-east-1
 uvicorn app.main:app --reload --port 8000      # http://localhost:8000/docs
 
 # in a second terminal
@@ -84,19 +84,31 @@ To add a specialist: write its tools in `tools.py`, then add an entry to `SPECIA
 
 ## Choosing a model
 
-Set `MODEL_ID` to a model that supports tool use and is enabled in your account
-(**Bedrock console > Model access**). The `us.` prefix is a cross-region inference profile.
+The code works with any Bedrock model that supports tool use. Which models you can use depends on
+the AWS **account and region**, so your instructor will tell you which IDs work for this event.
 
-| Model | MODEL_ID | When to pick it |
+1. Test the model in **Bedrock console > Playgrounds > Chat**, in the same region as `AWS_REGION`.
+2. Copy its **inference profile ID** from **Bedrock > Cross-region inference**. It starts with a region prefix
+   such as `us.`, `eu.` or `apac.`. The bare model ID (starting `anthropic.`) usually fails with
+   "on-demand throughput isn't supported".
+3. Put it in the `MODEL_ID` repo variable and push (or re-run Deploy). Changing models needs no code change.
+
+Examples of IDs (availability varies by account):
+
+| Model | Example MODEL_ID | Notes |
 |---|---|---|
-| Claude Haiku 5.5 | `us.anthropic.claude-haiku-5-5` | Default. Fast and cheap, good tool use. |
-| Claude Sonnet 5.5 | `us.anthropic.claude-sonnet-5-5` | Stronger reasoning for tricky multi-step requests. Slower, costs more. |
-| Claude Haiku 4.5 | `us.anthropic.claude-haiku-4-5-20251001-v1:0` | Older fast option if 5.5 is not enabled. |
+| Claude Haiku 5.5 | `us.anthropic.claude-haiku-5-5` | Newest, fast. Some accounts need AWS approval first. |
+| Claude Sonnet 5.5 | `us.anthropic.claude-sonnet-5-5` | Stronger reasoning, slower. Same approval note. |
+| Claude Haiku 4.5 | `us.anthropic.claude-haiku-4-5-20251001-v1:0` | Fast, low cost, good tool use. |
+| Claude Sonnet 4.5 | `us.anthropic.claude-sonnet-4-5-20250929-v1:0` | Stronger reasoning, slower. |
 | Amazon Nova Pro | `us.amazon.nova-pro-v1:0` | Amazon's mid-size model. |
-| Amazon Nova Lite | `us.amazon.nova-lite-v1:0` | Very cheap. Tool use is weaker, so keep prompts simple. |
+| Amazon Nova Lite | `us.amazon.nova-lite-v1:0` | Very cheap. Weaker tool use, keep prompts simple. |
 
-If you see `AccessDeniedException` or `ValidationException ... model identifier is invalid`,
-the model is not enabled in that region or the ID is wrong.
+| Error in the logs | Meaning |
+|---|---|
+| `... not available for this account` | The account is not approved for that model. Pick another, or ask AWS. |
+| `... on-demand throughput isn't supported` | Add the region prefix: use the inference profile ID. |
+| `... model identifier is invalid` | Typo, or the model is not offered in that region. |
 
 ## Troubleshooting
 
