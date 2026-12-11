@@ -1,0 +1,32 @@
+name: Destroy (delete my stack)
+
+# Run by hand from the Actions tab after the event to delete everything you deployed.
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: 'Type "delete" to confirm'
+        required: true
+
+jobs:
+  destroy:
+    if: ${{ github.event.inputs.confirm == 'delete' }}
+    runs-on: ubuntu-latest
+    env:
+      STACK_NAME: hk-${{ vars.PARTICIPANT_ID }}
+    steps:
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - name: Empty the site bucket (CloudFormation cannot delete a bucket with files in it)
+        run: |
+          BUCKET=$(aws cloudformation describe-stacks --stack-name "$STACK_NAME" \
+            --query "Stacks[0].Outputs[?OutputKey=='SiteBucketName'].OutputValue" --output text || true)
+          if [ -n "$BUCKET" ] && [ "$BUCKET" != "None" ]; then aws s3 rm "s3://$BUCKET" --recursive; fi
+      - name: Delete the stack
+        run: |
+          aws cloudformation delete-stack --stack-name "$STACK_NAME"
+          aws cloudformation wait stack-delete-complete --stack-name "$STACK_NAME"
+          echo "Deleted $STACK_NAME"

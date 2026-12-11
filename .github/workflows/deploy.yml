@@ -1,0 +1,110 @@
+name: Deploy
+
+# Runs on every push to main, and from the Actions tab (Run workflow).
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: ${{ vars.AWS_REGION }}
+  PARTICIPANT_ID: ${{ vars.PARTICIPANT_ID }}
+  SCENARIO: ${{ vars.SCENARIO }}
+  MODEL_ID: ${{ vars.MODEL_ID }}
+  ARTIFACT_BUCKET: ${{ vars.ARTIFACT_BUCKET }}
+  STACK_NAME: hk-${{ vars.PARTICIPANT_ID }}
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check repo variables
+        run: |
+          for v in AWS_REGION PARTICIPANT_ID SCENARIO MODEL_ID ARTIFACT_BUCKET; do
+            if [ -z "${!v}" ]; then echo "::error::Repository variable $v is not set (Settings > Secrets and variables > Actions > Variables)"; exit 1; fi
+          done
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Tests
+        run: |
+          pip install -r backend/requirements.txt pytest
+          python scripts/generate.py "$SCENARIO"
+          cd backend && SCENARIO="$SCENARIO" python -m pytest -q ../tests
+
+      - name: Build Lambda package
+        run: |
+          rm -rf build && mkdir -p build/backend
+          # Install Linux wheels that match the Lambda runtime (Python 3.12, x86_64)
+          pip install -r backend/requirements.txt -t build/backend \
+            --platform manylinux2014_x86_64 --implementation cp --python-version 3.12 --only-binary=:all:
+          cp -r backend/app backend/scenarios build/backend/
+
+      - name: Make sure the artifacts bucket exists
+        run: |
+          aws s3api head-bucket --bucket "$ARTIFACT_BUCKET" 2>/dev/null || \
+            aws s3 mb "s3://$ARTIFACT_BUCKET" --region "$AWS_REGION"
+
+      - name: CloudFormation package and deploy
+        run: |
+          aws cloudformation package \
+            --template-file template.yaml \
+            --s3-bucket "$ARTIFACT_BUCKET" \
+            --s3-prefix "$STACK_NAME" \
+            --output-template-file packaged.yaml
+          aws cloudformation deploy \
+            --template-file packaged.yaml \
+            --stack-name "$STACK_NAME" \
+            --capabilities CAPABILITY_IAM \
+            --no-fail-on-empty-changeset \
+            --parameter-overrides ParticipantId="$PARTICIPANT_ID" Scenario="$SCENARIO" ModelId="$MODEL_ID"
+
+      - name: Read stack outputs
+        id: out
+        run: |
+          get() { aws cloudformation describe-stacks --stack-name "$STACK_NAME" \
+                  --query "Stacks[0].Outputs[?OutputKey=='$1'].OutputValue" --output text; }
+          echo "api=$(get ApiUrl)" >> "$GITHUB_OUTPUT"
+          echo "site=$(get SiteUrl)" >> "$GITHUB_OUTPUT"
+          echo "bucket=$(get SiteBucketName)" >> "$GITHUB_OUTPUT"
+          echo "dist=$(get DistributionId)" >> "$GITHUB_OUTPUT"
+          echo "table=$(get DataTableName)" >> "$GITHUB_OUTPUT"
+
+      - name: Seed data
+        run: python scripts/seed.py "$SCENARIO" "${{ steps.out.outputs.table }}" "$AWS_REGION"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Build and upload the UI
+        working-directory: frontend
+        env:
+          VITE_API_URL: ${{ steps.out.outputs.api }}
+        run: |
+          npm install --no-audit --no-fund
+          npm run build
+          aws s3 sync dist "s3://${{ steps.out.outputs.bucket }}" --delete
+          aws cloudfront create-invalidation --distribution-id "${{ steps.out.outputs.dist }}" --paths "/*" > /dev/null
+
+      - name: Smoke test
+        run: |
+          curl -sf "${{ steps.out.outputs.api }}health"
+          echo
+          echo "### Deployed :rocket:" >> "$GITHUB_STEP_SUMMARY"
+          echo "- App: ${{ steps.out.outputs.site }}" >> "$GITHUB_STEP_SUMMARY"
+          echo "- API: ${{ steps.out.outputs.api }}" >> "$GITHUB_STEP_SUMMARY"
