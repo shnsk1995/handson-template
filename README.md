@@ -29,7 +29,7 @@ small agent with its own prompt and tools. Memory is kept per user and per sessi
 
 ## 1. Set up your repo (10 minutes)
 
-1. Create a new **private** GitHub repo and push this folder to it (`main` branch).
+1. On this repo's GitHub page, click **Use this template › Create a new repository**. Make it **private**.
 2. In the repo: **Settings > Secrets and variables > Actions**.
 3. **Secrets** tab (your instructor gives you these):
    - `AWS_ACCESS_KEY_ID`
