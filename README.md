@@ -110,7 +110,39 @@ the model is not enabled in that region or the ID is wrong.
 | Chat returns 500 | CloudWatch logs show the Python error. Often a model access problem. |
 | Answers are slow | Normal for the first request after a deploy (cold start). Haiku is faster than Sonnet. |
 
-## Clean up
+## Clean up (before you leave today)
 
-After the event: **Actions > Destroy (delete my stack) > Run workflow**, type `delete`.
-Then empty and delete your artifacts bucket in the S3 console.
+1. **Record your app working first.** Take screenshots or a short screen recording. Your live URL stops working after cleanup.
+2. **Delete your AWS stack:** Actions > **Destroy (delete my stack)** > Run workflow, type `delete`.
+   This removes Lambda, both DynamoDB tables, CloudFront and the site bucket.
+3. **Delete your artifacts bucket:** in the S3 console, open the bucket named in `ARTIFACT_BUCKET`,
+   click **Empty**, then **Delete**. The stack does not own this bucket, so Destroy leaves it behind.
+4. **Remove the AWS secrets:** Settings > Secrets and variables > Actions > delete
+   `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`.
+5. **Check:** in the CloudFormation console, your stack `hk-<your id>` shows `DELETE_COMPLETE` or is gone.
+
+The event access keys are deactivated after the event, so anything left running would stop working anyway.
+
+## Make your repo public (for your resume)
+
+Do every step before you change the visibility.
+
+1. **No secrets in the settings:** both AWS secrets are deleted (step 4 above).
+2. **No secrets in the history.** Every old commit becomes public, not just the latest files. Scan everything:
+   ```bash
+   git log -p --all | grep -nE "AKIA[0-9A-Z]{16}|aws_secret_access_key"
+   # or, more thorough: https://github.com/gitleaks/gitleaks
+   gitleaks git .
+   ```
+   If anything is found, **tell the instructor and do not publish this repo.** Make a new repo and copy the
+   current files into it (not the history).
+3. **No private files:** no `.env`, no real names, emails or personal data. The sample data is generated, so it is fine.
+4. **Turn off deployment:** Actions > Deploy > `...` > **Disable workflow**. The stack and keys no longer exist.
+5. **Protect `main`:** Settings > Rules > Rulesets > New ruleset > **New branch ruleset**, set it to **Active**,
+   target the default branch, and tick **Restrict deletions**, **Require a pull request before merging** and
+   **Block force pushes**.
+6. **Rewrite the top of this README** for someone seeing it for the first time: what your assistant does,
+   who it is for, a screenshot or GIF, the architecture, the tech stack, and what you built yourself.
+7. **Go public:** Settings > General > Danger Zone > **Change visibility** > Public.
+
+Once the repo is public, GitHub push protection blocks pushes that contain supported secrets, such as AWS keys.
